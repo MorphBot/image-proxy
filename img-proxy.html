@@ -1,0 +1,157 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Image Proxy</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: transparent;
+        }
+        
+        .image-container {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .image-image {
+            width: 100%;
+            height: auto;
+            display: block;
+            object-fit: contain;
+        }
+        
+        .loading {
+            font-family: Arial, sans-serif;
+            color: #666;
+            font-size: 14px;
+        }
+        
+        .error {
+            font-family: Arial, sans-serif;
+            color: #d32f2f;
+            font-size: 14px;
+            text-align: center;
+            padding: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="image-container">
+        <div class="loading">Loading Image...</div>
+    </div>
+    
+    <script>
+        function getQueryParam(name) {
+            const urlParams = new URLSearchParams(window.location.search);
+            return urlParams.get(name);
+        }
+        
+        function isValidUrl(string) {
+            try {
+                new URL(string);
+                return true;
+            } catch (_) {
+                return false;
+            }
+        }
+        
+        function showError(message) {
+            const container = document.querySelector('.image-container');
+            container.innerHTML = `<div class="error">${message}</div>`;
+        }
+        
+        function resizeImage(img) {
+            const container = document.querySelector('.image-container');
+            
+            if (!img || !container) return;
+            
+            const viewportWidth = window.innerWidth;
+            const viewportHeight = window.innerHeight;
+            const naturalWidth = img.naturalWidth;
+            const naturalHeight = img.naturalHeight;
+            
+            if (naturalWidth === 0 || naturalHeight === 0) return;
+            
+            const aspectRatio = naturalHeight / naturalWidth;
+            
+            // Set width to 100% of viewport
+            const newWidth = viewportWidth;
+            const newHeight = newWidth * aspectRatio;
+            
+            // Apply dimensions
+            img.style.width = '100%';
+            img.style.height = newHeight + 'px';
+            
+            // Resize iframe height to match content
+            if (window.parent && window.parent !== window) {
+                try {
+                    window.parent.postMessage({
+                        type: 'image-resize',
+                        width: newWidth,
+                        height: newHeight
+                    }, '*');
+                } catch (e) {
+                    console.log('Cannot communicate with parent frame');
+                }
+            }
+        }
+        
+        function loadImg() {
+            const imgUrl = getQueryParam('image');
+            const container = document.querySelector('.image-container');
+            
+            if (!imgUrl) {
+                showError('Error: No IMG URL provided.<br>Usage: img-proxy.html?image=YOUR_IMG_URL');
+                return;
+            }
+            
+            if (!isValidUrl(imgUrl)) {
+                showError('Error: Invalid URL provided');
+                return;
+            }
+            
+            // Create image element
+            const img = document.createElement('img');
+            img.className = 'img-image';
+            img.alt = 'IMG Image';
+            
+            img.onload = function() {
+                container.innerHTML = '';
+                container.appendChild(img);
+                resizeImage(img);
+            };
+            
+            img.onerror = function() {
+                showError('Error: Unable to load the IMG image.<br>Please check the URL and CORS settings.');
+            };
+            
+            // Set source to start loading
+            img.src = imgUrl;
+        }
+        
+        // Initialize
+        document.addEventListener('DOMContentLoaded', loadImg);
+        window.addEventListener('resize', function() {
+            const img = document.querySelector('.img-image');
+            if (img) resizeImage(img);
+        });
+    </script>
+</body>
+</html>
